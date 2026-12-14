@@ -95,7 +95,7 @@ CALENDAR_PROCESS = ManagedProcessDefinition(
 api_version = 3
 name = "calendar"
 version = "3.5.0"
-desc = "Google Calendar MCP and Watch event source plugin"
+desc = "日程 · Google 日历（Google Calendar MCP），查询和安排日程，向值班提供事件提醒。"
 inject = (TOOLS, MANAGED_PROCESSES, MCP_SERVERS, TIMERS, CREDENTIALS)
 
 
