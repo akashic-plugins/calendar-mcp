@@ -109,7 +109,10 @@ def _stage_calendar(tmp_path: Path) -> Path:
     for relative in (
         "plugin.py",
         "tools.py",
-                "tool_catalog.json",
+        "panel.py",
+        "plugin_ui.js",
+        "plugin_ui.css",
+        "tool_catalog.json",
         "mcp/requirements.txt",
         "mcp/run_mcp.py",
         "mcp/run_server.py",

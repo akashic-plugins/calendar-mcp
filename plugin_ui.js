@@ -362,38 +362,46 @@ function renderMiniMonth(state, byDay, todayIso, actions) {
   ]);
 }
 
-// 顶部极薄行动横幅
+// 短标题和倒计时共用一行，时间与地点分别布局，点击横幅可读完整内容。
 function renderActionBanner(data, todayIso, onSelectEvent) {
   const live = data.current?.[0];
-  const next = data.next;
-  if (live) {
-    const node = h("button", `cal-banner is-live ${colorClass(live)}`, null, [
-      h("span", "cal-banner__left", null, [
-        h("span", "cal-banner__pill", `进行中 · ${fmtRemaining(live.remaining_minutes)}`),
-        h("span", "cal-banner__title", live.summary),
-      ]),
-      h("span", "cal-banner__meta", [fmtTimeRange(live), live.location].filter(Boolean).join(" · ")),
-    ]);
-    node.type = "button";
-    node.addEventListener("click", () => onSelectEvent(live));
-    return node;
-  }
-  if (next) {
-    const node = h("button", `cal-banner ${colorClass(next)}`, null, [
-      h("span", "cal-banner__left", null, [
-        h("span", "cal-banner__pill", `下一步 · ${fmtMinutesAhead(next.starts_in_minutes)}`),
-        h("span", "cal-banner__title", next.summary),
-      ]),
-      h("span", "cal-banner__meta", [`${fmtDayFriendly(next.start.slice(0, 10), todayIso)} ${fmtTimeRange(next)}`, next.location].filter(Boolean).join(" · ")),
-    ]);
-    node.type = "button";
-    node.addEventListener("click", () => onSelectEvent(next));
-    return node;
-  }
-  return h("div", "cal-banner is-idle", null, [
-    h("span", "cal-banner__left", null, [
-      h("span", "cal-banner__pill", "空闲"),
-      h("span", "cal-banner__title", "近期没有紧迫日程"),
+  const ev = live || data.next;
+  const pill = live ? `进行中 · ${fmtRemaining(live.remaining_minutes)}`
+    : ev ? `下一步 · ${fmtMinutesAhead(ev.starts_in_minutes)}` : "空闲";
+  const label = h("span", "cal-banner__left", null, [
+    h("span", "cal-banner__pill", pill),
+    h("span", "cal-banner__title", ev ? ev.summary : "近期没有紧迫日程"),
+  ]);
+  if (!ev) return h("div", "cal-banner is-idle", null, [label]);
+  const when = live ? fmtTimeRange(ev) : `${fmtDayFriendly(ev.start.slice(0, 10), todayIso)} ${fmtTimeRange(ev)}`;
+  const banner = btn(`cal-banner ${live ? "is-live " : ""}${colorClass(ev)}`, null, () => onSelectEvent(ev));
+  banner.append(label, h("span", "cal-banner__meta", null, [
+    h("span", null, when),
+    ev.location ? h("span", "cal-banner__place", ev.location) : null,
+  ]));
+  return banner;
+}
+
+// 周内切换只改变所选日，沿用清单卡片，但也显示过去的安排和跨天事件。
+function renderWeekDays(days, byDay, state, todayIso, actions) {
+  const date = state.selectedDay;
+  const events = byDay.get(date) || [];
+  const tabs = days.map((iso, i) => {
+    const count = byDay.get(iso)?.length || 0;
+    const tab = btn("cal-day-tab", null, () => actions.jumpDate(iso), {
+      "aria-label": `${iso} 周${DOW_ZH[i]}，${count} 项`,
+      "aria-pressed": String(iso === date),
+      "aria-current": iso === todayIso ? "date" : null,
+    });
+    tab.append(h("span", null, DOW_ZH[i]), h("strong", null, String(parseIsoDate(iso).getDate())));
+    if (count) tab.append(h("i", "cal-colhead__count"));
+    return tab;
+  });
+  return h("div", "cal-week-days", null, [
+    h("div", "cal-day-tabs", null, tabs),
+    h("div", "cal-agenda-view", null, [
+      !events.length ? h("span", null, "当天没有日程") : null,
+      ...events.map((ev) => renderAgendaCard(ev, actions)),
     ]),
   ]);
 }
@@ -542,7 +550,16 @@ function renderWeekView(state, events, byDay, data, todayIso, actions) {
   grid.style.height = `${totalHours * HOUR_H}px`;
 
   const scroll = h("div", "cal-scroll cal-anim", null, [grid]);
-  return { nodes: [colHeads, allDayRow, scroll], scroll };
+  const count = byDay.get(state.selectedDay)?.length || 0;
+  const week = h("div", `cal-week${state.grid ? " is-grid" : ""}`, null, [
+    h("div", "cal-week-mode", null, [
+      h("strong", null, state.grid ? `${days[0]} – ${days[6]}` : `${state.selectedDay} · ${count} 项`),
+      btn("cal-btn", state.grid ? "按天看" : "看周网格", actions.toggleGrid),
+    ]),
+    renderWeekDays(days, byDay, state, todayIso, actions),
+    h("div", "cal-week-grid", null, [colHeads, allDayRow, scroll]),
+  ]);
+  return { nodes: [week], scroll };
 }
 
 // 视图 2：本月（整月事件鸟瞰，一眼看清哪些天有事）
@@ -584,6 +601,17 @@ function renderMonthView(state, byDay, todayIso, actions) {
   return { nodes: [head, h("div", "cal-month-grid cal-anim", null, cells)], scroll: null };
 }
 
+function renderAgendaCard(ev, actions) {
+  const card = btn(`cal-agenda-card ${colorClass(ev)}`, null, () => actions.selectEvent(ev));
+  const acrossDays = !ev.all_day && ev.start.slice(0, 10) !== ev.end.slice(0, 10);
+  card.append(h("span", "cal-agenda-card__main", null, [
+    h("span", "cal-agenda-card__title", ev.summary),
+    h("span", "cal-agenda-card__meta", acrossDays ? fmtFullTime(ev) : fmtTimeRange(ev)),
+    ev.location ? h("span", "cal-agenda-card__meta", ev.location) : null,
+  ]), h("span", "cal-agenda-card__cal", ev.calendar_name));
+  return card;
+}
+
 // 视图 3：行动清单（零空白时间线，未来 60 天所有要做的事）
 function renderAgendaView(events, todayIso, actions) {
   const nowTs = Date.now() / 1000;
@@ -606,18 +634,7 @@ function renderAgendaView(events, todayIso, actions) {
   for (const [day, list] of groups.entries()) {
     const d = parseIsoDate(day);
     const dow = DOW_ZH[(d.getDay() + 6) % 7];
-    const cards = list.map((ev) => {
-      const card = h("button", `cal-agenda-card ${colorClass(ev)}`, null, [
-        h("div", "cal-agenda-card__main", null, [
-          h("div", "cal-agenda-card__title", ev.summary),
-          h("div", "cal-agenda-card__meta", [fmtTimeRange(ev), ev.location].filter(Boolean).join(" · ")),
-        ]),
-        h("span", "cal-agenda-card__cal", ev.calendar_name),
-      ]);
-      card.type = "button";
-      card.addEventListener("click", () => actions.selectEvent(ev));
-      return card;
-    });
+    const cards = list.map((ev) => renderAgendaCard(ev, actions));
 
     rows.push(h("div", `cal-agenda-day${day === todayIso ? " is-today" : ""}`, null, [
       h("div", "cal-agenda-day__date", null, [
@@ -743,7 +760,9 @@ function mount(host, context) {
     data: memSnapshot,
     error: "",
     view: "week",
-    weekStart: mondayOf(todayIso),
+    selectedDay: todayIso,
+    get weekStart() { return mondayOf(this.selectedDay); },
+    grid: false,
     miniMonth: todayIso.slice(0, 7),
     hiddenCals: readHiddenCalendars(),
     activeCats: new Set(),
@@ -805,9 +824,10 @@ function mount(host, context) {
       draw();
     },
     setView(v) { state.view = v; draw(); },
+    toggleGrid() { state.grid = !state.grid; draw(); },
     goToday() {
       const t = state.data?.today_date || toIsoDate(new Date());
-      state.weekStart = mondayOf(t);
+      state.selectedDay = t;
       state.miniMonth = t.slice(0, 7);
       draw();
     },
@@ -816,24 +836,21 @@ function mount(host, context) {
         actions.shiftMiniMonth(dir);
         return;
       }
-      state.weekStart = addDays(state.weekStart, dir * 7);
+      state.selectedDay = addDays(state.selectedDay, dir * 7);
       state.miniMonth = state.weekStart.slice(0, 7);
       ensureWindowCovers(state.weekStart, addDays(state.weekStart, 7));
       draw();
     },
     jumpDate(iso) {
-      state.weekStart = mondayOf(iso);
+      state.selectedDay = iso;
       state.miniMonth = iso.slice(0, 7);
       if (state.view === "agenda") state.view = "week";
       ensureWindowCovers(state.weekStart, addDays(state.weekStart, 7));
       draw();
     },
     openWeekOf(iso) {
-      state.weekStart = mondayOf(iso);
-      state.miniMonth = iso.slice(0, 7);
       state.view = "week";
-      ensureWindowCovers(state.weekStart, addDays(state.weekStart, 7));
-      draw();
+      actions.jumpDate(iso);
     },
     shiftMiniMonth(delta) {
       const [y, m] = state.miniMonth.split("-").map(Number);

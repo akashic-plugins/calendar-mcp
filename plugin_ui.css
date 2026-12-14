@@ -1,6 +1,7 @@
 /* 日历侧栏面板：参考 calendarcn.xyz 的极简干净布局与透亮色彩，配 90 天本地瞬切与丝滑快动效。 */
 
 .cal-root {
+  container: calendar-panel / inline-size;
   --cal-bg: #ffffff;
   --cal-rail: #f8f8f7;
   --cal-ink: #18181b;
@@ -659,6 +660,7 @@
 
 /* 右侧主画布：纯白干净无杂物 */
 .cal-main {
+  container: calendar-main / inline-size;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -696,6 +698,7 @@
 }
 
 .cal-topbar__right {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -782,8 +785,17 @@
   text-overflow: ellipsis;
 }
 
+.cal-banner__place {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .cal-banner__meta {
-  flex: 0 0 auto;
+  display: grid;
+  min-width: 0;
+  max-width: 48%;
+  text-align: right;
   font-size: 11.5px;
   color: var(--ev-sub, var(--cal-muted));
   font-variant-numeric: tabular-nums;
@@ -1260,7 +1272,7 @@
 .cal-agenda-card:hover { background: var(--ev-bg-hover); }
 .cal-agenda-card:active { transform: scale(0.99); }
 
-.cal-agenda-card__main { min-width: 0; }
+.cal-agenda-card__main { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .cal-agenda-card__title { font-size: 13.5px; font-weight: 650; }
 .cal-agenda-card__meta { font-size: 12px; color: var(--ev-sub); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .cal-agenda-card__cal { flex: 0 0 auto; font-size: 11px; font-weight: 600; color: var(--ev-sub); opacity: 0.85; }
@@ -1361,7 +1373,50 @@
   text-underline-offset: 3px;
 }
 
-@media (max-width: 780px) {
+.cal-week, .cal-week-grid, .cal-week-days {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.cal-week-mode, .cal-week-days { display: none; }
+
+@container calendar-main (max-width: 720px) {
+  .cal-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .cal-banner__meta { max-width: none; text-align: left; }
+  .cal-week-mode { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; }
+  .cal-week:not(.is-grid) .cal-week-grid { display: none; }
+  .cal-week:not(.is-grid) .cal-week-days { display: flex; }
+  .cal-week-grid { overflow-x: auto; }
+  .cal-week-grid > * { min-width: 720px; }
+  .cal-day-tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .cal-day-tab {
+    display: grid;
+    justify-items: center;
+    grid-template-rows: auto auto 5px;
+    gap: 2px;
+    padding: 5px 0;
+    border: none;
+    border-radius: 8px;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+  .cal-day-tab[aria-current] { color: var(--cal-accent); }
+  .cal-day-tab[aria-pressed="true"] { background: var(--cal-ink); color: var(--cal-bg); }
+  .cal-day-tab .cal-colhead__count { background: currentColor; }
+  .cal-agenda-card { flex-direction: column; align-items: stretch; gap: 4px; overflow-wrap: anywhere; }
+  .cal-agenda-view { padding: 12px; gap: 10px; }
+  .cal-popover { overflow-wrap: anywhere; }
+}
+
+@container calendar-panel (max-width: 780px) {
   .cal-shell { grid-template-columns: minmax(0, 1fr); }
   .cal-rail { display: none; }
   .cal-agenda-day { grid-template-columns: 1fr; gap: 6px; }
