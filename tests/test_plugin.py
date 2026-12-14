@@ -249,10 +249,10 @@ async def test_v3_apply_keeps_calendar_services_without_watch(tmp_path: Path) ->
         await root.dispose()
 
 
-def test_static_manifest_matches_v3_3_module() -> None:
+def test_static_manifest_matches_panel_module() -> None:
     manifest = load_static_plugin_manifest(ROOT)
     assert manifest.name == "calendar"
-    assert manifest.version == calendar_module.version == "3.4.0"
+    assert manifest.version == calendar_module.version == "3.5.0"
     assert manifest.api_version == 3
     assert manifest.requirements == ("mcp/requirements.txt",)
     assert "PROACTIVE_COMPONENTS" not in (ROOT / "plugin.py").read_text()
